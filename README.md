@@ -4,7 +4,8 @@ Conceptual learning in a doomscroll: an Android app (and web app) with an endles
 
 - 102 tracks, one for each roadmap listed on [roadmap.sh](https://roadmap.sh/roadmaps) (snapshot of December 2026)
 - Ordered paths, including the role-based names from [KodeKloud](https://kodekloud.com/learning-paths/) with links to their labs
-- 14 animated visual patterns that play step by step, with a written caption for every step
+- 427 concept cards in 17 animated patterns (pipelines, chats, races and more), each with a spoken hook and word-lit captions
+- Voiceover by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), generated ahead of time and bundled, so it works offline
 - **▶ Watch** on any topic plays all its concepts in order and ends on a recap
 - No dependencies and no build step for the web app
 
@@ -34,7 +35,9 @@ It also opens straight from `index.html`. Any static host works.
 
 | Hook | How it works |
 | --- | --- |
-| Endless feed | Clearing a set loads the next one |
+| Endless feed | Autoplay moves to the next card; clearing a set loads the next one |
+| Speed bonus | +10 XP for a right answer inside 8 seconds |
+| Hooks and sound | A spoken opener per card, sound effects, sparks |
 | XP and levels | 10 XP per concept (held on screen for a moment), more for recall |
 | Combos | Consecutive right answers pay up to 3x |
 | Streak and daily goal | Consecutive days, and a 100 XP ring |
@@ -45,6 +48,16 @@ It also opens straight from `index.html`. Any static host works.
 
 Motion follows the values published in [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT): 0.96 press scale, 100ms stagger, concentric radii. No code from it is included. None of this has been tested with learners.
 
+## Voice and reels
+
+```sh
+cd tools && npm install
+node voice.mjs          # voice any new lines, then rebuild js/data/voice.js
+node reel.mjs docker 3  # vertical 1080x1920 video of a topic's first 3 cards, in tools/reels/
+```
+
+Reels are rendered with [HyperFrames](https://github.com/heygen-com/hyperframes) and need FFmpeg and Chrome.
+
 ## Add content
 
 Cards live in `js/data/*.js`, one per line:
@@ -53,7 +66,7 @@ Cards live in `js/data/*.js`, one per line:
 title ~ pattern ~ label;label;label ~ explanation ~ question ~ right answer ~ wrong answer
 ```
 
-Narration lives in `js/data/steps.js`: one line per card, captions separated by `|`, one per label (two for `compare`).
+Captions and hooks for the first cards live in `js/data/steps.js` and `hooks.js`. Cards in `more.js` carry them inline as two extra `~` fields. One caption per label (two for `compare`). After editing, run `node voice.mjs`.
 
 A title starting with `!` shows the "2027 update" badge. Patterns are listed in `js/viz.js`. Run `node --test` after editing.
 

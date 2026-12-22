@@ -1,6 +1,7 @@
 package dev.upskill.scroll;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -44,12 +45,13 @@ public class MainActivityTest {
         assertEquals("file:///android_asset/index.html", shadowOf(web).getLastLoadedUrl());
         assertTrue(web.getSettings().getJavaScriptEnabled());
         assertTrue(web.getSettings().getDomStorageEnabled());
+        assertFalse(web.getSettings().getMediaPlaybackRequiresUserGesture()); // voiceover
         assertEquals(View.VISIBLE, web.getVisibility());
     }
 
     @Test
     public void bundlesTheWebFiles() throws Exception {
-        for (String name : new String[] {"index.html", "js/app.js", "js/player.js", "js/data/steps.js", "css/app.css"}) {
+        for (String name : new String[] {"index.html", "js/app.js", "js/player.js", "js/data/steps.js", "js/data/voice.js", "css/app.css"}) {
             activity.getAssets().open(name).close();
         }
     }
