@@ -4,7 +4,9 @@ Conceptual learning in a doomscroll: an Android app (and web app) with an endles
 
 - 102 tracks, one for each roadmap listed on [roadmap.sh](https://roadmap.sh/roadmaps) (snapshot of December 2026)
 - Ordered paths, including the role-based names from [KodeKloud](https://kodekloud.com/learning-paths/) with links to their labs
-- 14 animated visual patterns, plain CSS, no dependencies and no build step
+- 14 animated visual patterns that play step by step, with a written caption for every step
+- **▶ Watch** on any topic plays all its concepts in order and ends on a recap
+- No dependencies and no build step for the web app
 
 ## Android
 
@@ -17,11 +19,13 @@ cd android
 
 The app is a small native shell around the web app, which is copied into the APK at build time. It asks only for vibration, has no internet permission and keeps progress on the device. This is a debug build: publishing to Play needs your own signing key.
 
+Native shell tests run on [Robolectric](https://robolectric.org): `./gradlew testDebugUnitTest`. Its WebView is a stub that renders nothing (the [simulator](https://robolectric.org/simulator/) shows a blank screen for this app), so check screens and animations in a browser or on a device.
+
 ## Web
 
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
-node --test                   # content and logic checks
+node --test                   # content, narration and game logic
 ```
 
 It also opens straight from `index.html`. Any static host works.
@@ -48,6 +52,8 @@ Cards live in `js/data/*.js`, one per line:
 ```
 title ~ pattern ~ label;label;label ~ explanation ~ question ~ right answer ~ wrong answer
 ```
+
+Narration lives in `js/data/steps.js`: one line per card, captions separated by `|`, one per label (two for `compare`).
 
 A title starting with `!` shows the "2027 update" badge. Patterns are listed in `js/viz.js`. Run `node --test` after editing.
 

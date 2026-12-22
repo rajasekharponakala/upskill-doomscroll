@@ -7,7 +7,7 @@ const path = require('node:path');
 const core = require('../js/core.js');
 global.Core = core;
 global.window = global;
-for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths']) require(`../js/data/${f}.js`);
+for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps']) require(`../js/data/${f}.js`);
 require('../js/viz.js');
 const { tracks, buildSet, grade, DAY } = core;
 const cards = tracks.flatMap((t) => t.cards);
@@ -23,6 +23,14 @@ test('every card is complete and renderable', () => {
     if (c.pattern === 'queue') assert.strictEqual(c.items.length, 3, c.id);
     if (c.pattern === 'compare') assert.strictEqual(c.items.length, 2, c.id);
   }
+});
+
+test('every card is narrated, one caption per step', () => {
+  const wrong = cards
+    .map((c) => [c.id, c.pattern === 'compare' ? 2 : c.items.length, c.steps.length])
+    .filter(([, want, got]) => want !== got);
+  assert.deepStrictEqual(wrong, []);
+  for (const c of cards) assert.ok(c.steps.every((s) => s.length >= 5), c.id);
 });
 
 test('every roadmap.sh roadmap in the snapshot has a track', () => {

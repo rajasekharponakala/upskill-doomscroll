@@ -99,36 +99,61 @@
     save();
   }
 
-  function conceptSlide({ card }) {
+  // In a walkthrough, `chapter` is "2 of 4" and each card moves on by itself when it ends.
+  function conceptSlide({ card }, { chapter } = {}) {
     const t = byId.get(card.track);
     const s = slide('concept', t.id);
     s.dataset.card = card.id;
     const head = el('header');
-    head.append(el('span', 'chip', t.name));
+    head.append(button('chip', `${t.name} ▸`, () => watchTopic(t)));
+    head.firstChild.setAttribute('aria-label', `Watch the whole ${t.name} topic`);
+    if (chapter) head.append(el('span', 'chip', chapter));
     if (card.fresh) head.append(el('span', 'chip new', '2027 update'));
-    const stage = el('div', 'stage');
-    const draw = () => stage.replaceChildren(window.Viz.render(card.pattern, card.items));
-    draw();
+    const player = window.createPlayer(card, {
+      onEnd: chapter ? () => { if (s.classList.contains('on')) s.nextElementSibling?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); } : undefined,
+    });
+    s.player = player;
     const body = el('div', 'body');
     body.append(el('h2', '', card.title), el('p', '', card.text), link('https://roadmap.sh/' + t.id, 'Full roadmap ↗'));
     const rail = el('div', 'rail');
     const heart = button(state.saved[card.id] ? 'active' : '', '♥', () => toggleSave(card, heart));
     heart.setAttribute('aria-label', 'Save card');
     heart.setAttribute('aria-pressed', !!state.saved[card.id]);
-    const again = button('', '↻', draw);
-    again.setAttribute('aria-label', 'Replay animation');
     const pause = button('', '❚❚', () => {
-      const p = s.classList.toggle('paused');
+      const p = player.toggle();
       pause.textContent = p ? '▶' : '❚❚';
     });
     pause.setAttribute('aria-label', 'Pause or play');
+    const again = button('', '↻', () => { pause.textContent = '❚❚'; player.replay(); });
+    again.setAttribute('aria-label', 'Replay animation');
     rail.append(heart, again, pause);
-    stage.addEventListener('dblclick', () => {
+    s.addEventListener('shown', () => { pause.textContent = '❚❚'; });
+    player.stage.addEventListener('dblclick', () => {
       toggleSave(card, heart, true);
       pop('♥', 'heart');
     });
-    s.append(head, stage, body, rail);
+    const foot = el('div', 'foot');
+    foot.append(body, rail);
+    s.append(head, player.stage, player.story, foot);
     return s;
+  }
+
+  // The whole topic as one story: every concept in order, then a recap you can tap.
+  function watchTopic(t) {
+    const set = t.cards.map((card, i) => conceptSlide({ card }, { chapter: `${i + 1} of ${t.cards.length}` }));
+    const recap = slide('recap', t.id);
+    const map = el('ol');
+    t.cards.forEach((c, i) => {
+      const li = el('li');
+      li.append(button('row', c.title, () => set[i].scrollIntoView()), el('p', 'note', c.text));
+      map.append(li);
+    });
+    recap.append(el('h2', '', `${t.name}: the whole picture`), map,
+      button('primary', 'Quiz me on this', () => startSet([t.id])),
+      button('ghost', 'Choose another topic', () => show('explore')));
+    set.push(recap);
+    mount(set);
+    show('feed');
   }
 
   function quizSlide({ card, review }, score) {
@@ -199,6 +224,7 @@
 
   function mount(set) {
     if (watcher) watcher.disconnect();
+    slides.forEach((n) => n.player?.stop());
     slides = [];
     feed.replaceChildren(...set);
     watcher = new IntersectionObserver((entries) => {
@@ -206,7 +232,8 @@
         const s = e.target;
         s.classList.toggle('on', e.isIntersecting);
         s.inert = !e.isIntersecting;
-        if (!e.isIntersecting) continue;
+        if (!e.isIntersecting) { s.player?.stop(); continue; }
+        s.player?.start();
         const group = s.set || [s];
         const bar = $('#progress');
         bar.replaceChildren(...group.map((n, i) => el('i', i <= group.indexOf(s) ? 'done' : '')));
@@ -276,7 +303,13 @@
     const out = [...groups].map(([name, list]) => {
       const sec = el('div', 'group');
       const tiles = el('div', 'tiles');
-      tiles.append(...list.map(trackTile));
+      tiles.append(...list.map((t) => {
+        const cell = el('div', 'cell');
+        const watchIt = button('watch', '▶ Watch', () => watchTopic(t));
+        watchIt.setAttribute('aria-label', `Watch the whole ${t.name} topic`);
+        cell.append(trackTile(t), watchIt);
+        return cell;
+      }));
       sec.append(el('h3', '', name), tiles);
       return sec;
     });
@@ -341,6 +374,10 @@
     if (view === 'explore') renderExplore($('#search').value);
     if (view === 'paths') renderPaths();
     if (view === 'me') renderMe();
+    // Animations only run while the feed is visible.
+    const current = feed.querySelector('.slide.on');
+    if (view !== 'feed') current?.player?.stop();
+    else if (document.body.dataset.view !== 'feed') current?.player?.start();
     document.body.dataset.view = view;
     document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.to === view));
   }

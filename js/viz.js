@@ -1,5 +1,7 @@
-// Animated concept visuals. Each pattern takes a list of labels and returns a DOM node.
-// Animations are pure CSS and only run while the card has the .on class.
+// Step-by-step concept visuals. render() returns { node, steps, go(i) }: go(i) shows step i.
+// Every part of a diagram is always laid out; its data-s says where it is in the story:
+// "next" (dimmed), "now" (highlighted) or "done". Movement is CSS transitions, so pausing and
+// jumping between steps never leaves anything half drawn.
 (function () {
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -7,20 +9,17 @@
     if (text != null) n.textContent = text;
     return n;
   };
-  const node = (label, i, cls = 'n') => {
-    const n = el('div', cls, label);
-    n.style.setProperty('--i', i);
-    return n;
-  };
   const box = (name, count) => {
     const b = el('div', 'viz v-' + name);
     b.style.setProperty('--count', count);
     return b;
   };
-  const list = (name, items, cls) => {
-    const b = box(name, items.length);
-    items.forEach((t, i) => b.append(node(t, i, cls)));
-    return b;
+  const nodes = (items, cls = 'n') => items.map((t) => el('div', cls, t));
+  const list = (name, items) => {
+    const node = box(name, items.length);
+    const parts = nodes(items);
+    node.append(...parts);
+    return { node, parts };
   };
   // Positions on an ellipse, in percent of the box.
   const around = (i, n) => {
@@ -32,69 +31,95 @@
     n.style.top = y + '%';
     return n;
   };
+  const NS = 'http://www.w3.org/2000/svg';
+  const line = (a, b) => {
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]);
+    l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]);
+    return l;
+  };
   const svg = (lines) => {
-    const ns = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(ns, 'svg');
+    const s = document.createElementNS(NS, 'svg');
     s.setAttribute('viewBox', '0 0 100 100');
     s.setAttribute('preserveAspectRatio', 'none');
-    lines.forEach(([a, b], i) => {
-      const l = document.createElementNS(ns, 'line');
-      l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]);
-      l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]);
-      l.style.setProperty('--i', i);
-      s.append(l);
-    });
+    s.append(...lines);
     return s;
   };
 
   const patterns = {
-    // A packet travelling down a pipeline.
+    // A packet hops down a pipeline and sits on the edge of the active stage.
     flow(items) {
-      const b = list('flow', items);
-      b.append(el('i', 'packet'));
-      return b;
+      const v = list('flow', items);
+      const packet = el('i', 'token');
+      v.node.append(packet);
+      v.after = (i) => { packet.style.top = v.parts[i].offsetTop + v.parts[i].offsetHeight / 2 + 'px'; };
+      return v;
     },
-    // A loop.
+    // A token travels round a loop.
     cycle(items) {
-      const b = box('cycle', items.length);
-      b.append(el('i', 'ring'), el('i', 'orbiter'));
-      items.forEach((t, i) => b.append(place(node(t, i), around(i, items.length))));
-      return b;
+      const node = box('cycle', items.length);
+      const token = el('i', 'token');
+      node.append(el('i', 'ring'), token);
+      const parts = nodes(items).map((n, i) => place(n, around(i, items.length)));
+      node.append(...parts);
+      return { node, parts, after: (i) => place(token, around(i, items.length)) };
     },
-    // Stacked abstraction layers, top first.
+    // Abstraction layers, top first.
     layers: (items) => list('layers', items),
     // First item is the parent, the rest are children.
     tree([root, ...kids]) {
-      const b = box('tree', kids.length);
-      b.append(node(root, 0, 'n root'));
+      const node = box('tree', kids.length);
+      const top = el('div', 'n root', root);
       const row = el('div', 'kids');
-      kids.forEach((t, i) => row.append(node(t, i + 1)));
-      b.append(row);
-      return b;
+      const rest = nodes(kids);
+      row.append(...rest);
+      node.append(top, row);
+      return { node, parts: [top, ...rest] };
     },
-    // First item is the hub, the rest talk to it.
+    // First item is the hub; a message goes out to each spoke in turn.
     hub([center, ...spokes]) {
-      const b = box('hub', spokes.length);
+      const node = box('hub', spokes.length);
       const pts = spokes.map((_, i) => around(i, spokes.length));
-      b.append(svg(pts.map((p) => [[50, 50], p])));
-      b.append(place(node(center, 0, 'n core'), [50, 50]));
-      spokes.forEach((t, i) => b.append(place(node(t, i + 1), pts[i])));
-      return b;
+      const lines = pts.map((p) => line([50, 50], p));
+      const token = place(el('i', 'token'), [50, 50]);
+      const core = place(el('div', 'n core', center), [50, 50]);
+      const rest = nodes(spokes).map((n, i) => place(n, pts[i]));
+      node.append(svg(lines), token, core, ...rest);
+      return {
+        node,
+        parts: [core, ...rest],
+        after(i) {
+          lines.forEach((l, k) => { l.dataset.s = k < i - 1 ? 'done' : k === i - 1 ? 'now' : 'next'; });
+          place(token, i ? pts[i - 1] : [50, 50]);
+        },
+      };
     },
-    // Two columns. Items are "Heading,point,point".
+    // Two columns. Items are "Heading,point,point". One step per column.
     compare(items) {
-      const b = box('compare', items.length);
-      items.slice(0, 2).forEach((col, c) => {
+      const node = box('compare', items.length);
+      const parts = items.map((col) => {
         const d = el('div', 'col');
-        col.split(',').forEach((t, i) => d.append(node(t.trim(), i * 2 + c, i ? 'n' : 'n head')));
-        b.append(d);
+        col.split(',').forEach((t, i) => {
+          const n = el('div', i ? 'n' : 'n head', t.trim());
+          n.style.setProperty('--i', i);
+          d.append(n);
+        });
+        return d;
       });
-      return b;
+      node.append(...parts);
+      return { node, parts };
     },
-    timeline: (items) => list('timeline', items),
-    // Messages move from producer through a queue to consumer.
+    // The spine fills down to the current event.
+    timeline(items) {
+      const v = list('timeline', items);
+      const spine = el('i', 'spine');
+      v.node.prepend(spine);
+      v.after = (i) => { spine.style.height = v.parts[i].offsetTop + v.parts[i].offsetHeight / 2 + 'px'; };
+      return v;
+    },
+    // Items are producer, queue name, consumer: messages fill the queue, then drain.
     queue([from, mid, to]) {
-      const b = box('queue', 3);
+      const node = box('queue', 3);
       const pipe = el('div', 'pipe');
       pipe.append(el('span', 'label', mid));
       for (let i = 0; i < 4; i++) {
@@ -102,64 +127,69 @@
         m.style.setProperty('--i', i);
         pipe.append(m);
       }
-      b.append(node(from, 0), pipe, node(to, 1));
-      return b;
+      const parts = [el('div', 'n', from), pipe, el('div', 'n', to)];
+      node.append(...parts);
+      return { node, parts, after: (i) => { node.dataset.phase = i; } };
     },
     funnel: (items) => list('funnel', items),
-    // Items are "label:number".
+    // Items are "label:number". Bars grow one at a time.
     bars(items) {
-      const b = box('bars', items.length);
       const rows = items.map((t) => {
         const at = t.lastIndexOf(':');
         return [t.slice(0, at), Number(t.slice(at + 1))];
       });
       const max = Math.max(...rows.map((r) => r[1]), 1);
-      rows.forEach(([label, v], i) => {
+      const node = box('bars', items.length);
+      const parts = rows.map(([label, v]) => {
         const row = el('div', 'bar');
-        row.style.setProperty('--i', i);
         const fill = el('i');
-        fill.style.setProperty('--w', (v / max) * 100 + '%');
+        fill.style.setProperty('--w', Math.max((v / max) * 100, 1.5) + '%');
         const track = el('div', 'track');
         track.append(fill);
         row.append(el('span', '', label), track);
-        b.append(row);
+        return row;
       });
-      return b;
+      node.append(...parts);
+      return { node, parts };
     },
-    // A terminal typing lines.
+    // A terminal that types one line per step.
     code(items) {
-      const b = box('code', items.length);
-      items.forEach((t, i) => {
-        const line = el('code', '', t);
-        line.style.setProperty('--i', i);
-        line.style.setProperty('--ch', Math.max(t.length, 1));
-        b.append(line);
+      const node = box('code', items.length);
+      const parts = items.map((t) => {
+        const c = el('code', '', t);
+        c.style.setProperty('--ch', Math.max(t.length, 1));
+        return c;
       });
-      return b;
+      node.append(...parts);
+      return { node, parts };
     },
-    // First item is the checkpoint; "+x" passes, "-x" is blocked.
+    // First item is the checkpoint; "+x" passes through, "-x" is turned back.
     gate([name, ...reqs]) {
-      const b = box('gate', reqs.length);
-      reqs.forEach((t, i) => {
-        const pass = t[0] === '+';
-        const lane = el('div', 'lane ' + (pass ? 'pass' : 'block'));
-        lane.style.setProperty('--i', i);
-        lane.append(el('span', 'req', (pass ? '✓ ' : '✕ ') + t.slice(1)));
-        b.append(lane);
+      const node = box('gate', reqs.length);
+      const wall = el('div', 'wall', name);
+      const lanes = reqs.map((t) => {
+        const lane = el('div', 'lane ' + (t[0] === '+' ? 'pass' : 'block'));
+        lane.append(el('span', 'req', t.slice(1)));
+        return lane;
       });
-      b.append(el('div', 'wall', name));
-      return b;
+      node.append(wall, ...lanes);
+      return { node, parts: [wall, ...lanes] };
     },
-    // Tiles lighting up in turn.
     grid: (items) => list('grid', items),
-    // Push and pop: first item is the bottom.
+    // Pushed one at a time, first item at the bottom.
     stack: (items) => list('stack', items),
   };
 
   window.Viz = {
     patterns: Object.keys(patterns),
     render(name, items) {
-      return (patterns[name] || patterns.flow)(items);
+      const v = (patterns[name] || patterns.flow)(items);
+      const go = (i) => {
+        v.parts.forEach((p, k) => { p.dataset.s = k < i ? 'done' : k === i ? 'now' : 'next'; });
+        v.after?.(i);
+      };
+      go(0);
+      return { node: v.node, steps: v.parts.length, go };
     },
   };
 })();

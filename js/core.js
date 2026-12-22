@@ -24,6 +24,7 @@
         fresh,
         pattern: f[1],
         items: f[2].split(';').map((s) => s.trim()),
+        steps: [],
         text: f[3],
         q: f[4],
         right: f[5],
@@ -31,6 +32,14 @@
         fields: f.length,
       });
     }
+  }
+
+  // Narration for a track: one line per card, in order, with one caption per step.
+  function S(id, text) {
+    const track = tracks.find((t) => t.id === id);
+    text.trim().split('\n').forEach((line, i) => {
+      track.cards[i].steps = line.split('|').map((s) => s.trim());
+    });
   }
 
   const DAY = 86400000;
@@ -131,7 +140,7 @@
     return { game: g, points };
   }
 
-  const api = { T, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
+  const api = { T, S, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
   g.Core = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
