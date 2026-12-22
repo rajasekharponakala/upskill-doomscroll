@@ -1,12 +1,23 @@
 # Upskill Scroll
 
-Conceptual learning in a doomscroll: a full-screen vertical feed of animated concept cards, with recall quizzes and a real end to every set.
+Conceptual learning in a doomscroll: an Android app (and web app) with an endless vertical feed of animated concept cards, recall quizzes, XP, streaks and rewards.
 
 - 102 tracks, one for each roadmap listed on [roadmap.sh](https://roadmap.sh/roadmaps) (snapshot of December 2026)
 - Ordered paths, including the role-based names from [KodeKloud](https://kodekloud.com/learning-paths/) with links to their labs
 - 14 animated visual patterns, plain CSS, no dependencies and no build step
 
-## Run
+## Android
+
+Needs JDK 17 or newer and the Android SDK (platform 36); set `ANDROID_HOME` or open `android/` in Android Studio.
+
+```sh
+cd android
+./gradlew assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+```
+
+The app is a small native shell around the web app, which is copied into the APK at build time. It asks only for vibration, has no internet permission and keeps progress on the device. This is a debug build: publishing to Play needs your own signing key.
+
+## Web
 
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
@@ -17,16 +28,18 @@ It also opens straight from `index.html`. Any static host works.
 
 ## How the feed is designed
 
-| Choice | Reason |
+| Hook | How it works |
 | --- | --- |
-| Finite sets of about 8 concepts and recall cards, then "You're caught up" | A stopping cue in place of infinite scroll |
-| Break nudges at 15, 60 and 90 minutes of visible time | Mirrors the teen prompts Meta [announced for Instagram in December 2026](https://kesq.com/money/cnn-business-consumer/2026/12/16/meta-is-making-it-harder-for-teens-to-endlessly-scroll-on-instagram/) |
-| Nudges are on by default | Optional "Take a Break" was [reportedly barely used](https://www.androidauthority.com/instagram-take-a-break-3702952/) |
-| Cards from one topic run together | Intended to limit rapid context switching |
-| Quick recall after up to 3 cards, then spaced review (1, 3, 7, 21 days) | Retrieval practice and spacing |
-| Snap scroll, progress segments, side action rail, double-tap to save | Familiar short-video interactions |
+| Endless feed | Clearing a set loads the next one |
+| XP and levels | 10 XP per concept (held on screen for a moment), more for recall |
+| Combos | Consecutive right answers pay up to 3x |
+| Streak and daily goal | Consecutive days, and a 100 XP ring |
+| Variable rewards | One concept in six pays double; each set ends in a chest of 15 to 100 XP |
+| Feedback | Haptics, confetti, XP pops, shake on a miss, badges |
+| Retention | Spaced review after 1, 3, 7 and 21 days |
+| Guard rail | Break nudges at 15, 60 and 90 minutes of visible time (`js/app.js`, `nudges`) |
 
-These are design choices informed by news coverage and general learning research. Nothing here has been tested with learners.
+Motion follows the values published in [jakubkrehel/skills](https://github.com/jakubkrehel/skills) (MIT): 0.96 press scale, 100ms stagger, concentric radii. No code from it is included. None of this has been tested with learners.
 
 ## Add content
 

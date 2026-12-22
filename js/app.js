@@ -1,5 +1,5 @@
 (function () {
-  const { tracks, grade, buildSet } = window.Core;
+  const { tracks, grade, buildSet, GOAL, dayKey, earn, answer, level, liveStreak } = window.Core;
   const PATHS = window.PATHS;
   const byId = new Map(tracks.map((t) => [t.id, t]));
   const $ = (s) => document.querySelector(s);
@@ -25,7 +25,7 @@
 
   // ---------- saved state ----------
   const KEY = 'upskill-v1';
-  const blank = { picked: [], seen: {}, srs: {}, saved: {} };
+  const blank = { picked: [], seen: {}, srs: {}, saved: {}, game: { xp: 0, day: '', dayXp: 0, streak: 0, combo: 0, bestCombo: 0 }, chests: 0 };
   let state = blank;
   try { state = { ...blank, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* storage off or bad */ }
   const save = () => {
@@ -35,6 +35,51 @@
   const hue = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const feed = $('#feed');
   let watcher;
+
+  // ---------- rewards ----------
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const buzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } };
+
+  function hud() {
+    const g = state.game;
+    const l = level(g.xp);
+    const today = g.day === dayKey(Date.now()) ? g.dayXp : 0;
+    $('#streak').textContent = `🔥 ${liveStreak(g, Date.now())}`;
+    $('#level').textContent = `Lv ${l.n}`;
+    $('#xpbar').style.setProperty('--p', l.into / l.size);
+    $('#goal').style.setProperty('--p', Math.min(today / GOAL, 1));
+    $('#goal').setAttribute('aria-label', `Daily goal: ${today} of ${GOAL} XP`);
+  }
+
+  function pop(text, cls = '') {
+    const p = el('div', 'pop ' + cls, text);
+    $('#fx').append(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+
+  function confetti() {
+    if (still) return;
+    for (let i = 0; i < 36; i++) {
+      const c = el('i', 'confetti');
+      c.style.setProperty('--x', `${Math.random() * 100}%`);
+      c.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+      c.style.setProperty('--d', `${Math.random() * 250}ms`);
+      c.style.setProperty('--c', `hsl(${Math.random() * 360} 90% 62%)`);
+      $('#fx').append(c);
+      setTimeout(() => c.remove(), 1800);
+    }
+  }
+
+  // Apply a change to the game state and celebrate any milestone it crossed.
+  function reward(next, points, label) {
+    const before = { level: level(state.game.xp).n, met: state.game.day === dayKey(Date.now()) && state.game.dayXp >= GOAL };
+    state.game = next;
+    save();
+    hud();
+    pop(label || `+${points} XP`);
+    if (level(next.xp).n > before.level) { pop(`Level ${level(next.xp).n}!`, 'huge'); confetti(); buzz([30, 40, 60]); }
+    else if (!before.met && next.dayXp >= GOAL) { pop('Daily goal!', 'huge'); confetti(); buzz([30, 40, 30]); }
+  }
 
   // ---------- slides ----------
   function slide(cls, trackId) {
@@ -50,6 +95,7 @@
     const on = !!state.saved[card.id];
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on);
+    if (on) buzz(15);
     save();
   }
 
@@ -77,7 +123,10 @@
     });
     pause.setAttribute('aria-label', 'Pause or play');
     rail.append(heart, again, pause);
-    stage.addEventListener('dblclick', () => toggleSave(card, heart, true));
+    stage.addEventListener('dblclick', () => {
+      toggleSave(card, heart, true);
+      pop('♥', 'heart');
+    });
     s.append(head, stage, body, rail);
     return s;
   }
@@ -96,6 +145,10 @@
       save();
       score.total++;
       if (ok) score.right++;
+      const result = answer(state.game, ok, Date.now());
+      const combo = result.game.combo;
+      reward(result.game, result.points, combo > 1 ? `+${result.points} XP · ${combo}× combo` : undefined);
+      if (ok) { confetti(); buzz(25); } else { s.classList.add('shake'); buzz([60, 40, 60]); }
       buttons.forEach((b) => {
         b.disabled = true;
         if (b.textContent === card.right) b.classList.add('right');
@@ -107,48 +160,85 @@
     return s;
   }
 
-  function endSlide(score) {
-    const s = slide('end', 'end');
+  // A checkpoint between sets: open the chest for a surprise, then keep swiping.
+  function checkpointSlide(score) {
+    const s = slide('end', 'checkpoint');
     const result = el('p', 'note');
-    s.append(el('div', 'big', '✓'), el('h2', '', 'You’re caught up'), el('p', '', 'That was a full set. Stopping here is a good choice: spacing beats cramming.'), result);
-    s.addEventListener('shown', () => {
-      result.textContent = score.total ? `Recall: ${score.right} of ${score.total}` : '';
+    const chest = button('chest', '🎁', () => {
+      chest.disabled = true;
+      chest.textContent = '✨';
+      const points = [15, 20, 25, 30, 50, 100][Math.floor(Math.random() * 6)];
+      state.chests++;
+      reward(earn(state.game, points, Date.now()), points, `Chest: +${points} XP`);
+      confetti();
+      buzz([20, 30, 20, 30, 80]);
     });
-    s.append(
-      button('primary', 'Done for now', () => show('me')),
-      button('ghost', 'One more set', () => startSet()),
-    );
+    chest.setAttribute('aria-label', 'Open reward chest');
+    s.append(el('h2', '', 'Set cleared'), chest, result, el('p', 'hint', 'Swipe up for more ↑'), button('ghost', 'Done for now', () => show('me')));
+    s.addEventListener('shown', () => {
+      result.textContent = score.total ? `Recall: ${score.right} of ${score.total}` : 'Tap the chest';
+    });
     return s;
   }
 
-  function mount(slides) {
+  let dwell;
+  let slides = [];
+
+  function makeSet(trackIds) {
+    const score = { right: 0, total: 0 };
+    const items = buildSet({ trackIds, seen: state.seen, srs: state.srs, now: Date.now() });
+    const set = [...items.map((i) => (i.type === 'quiz' ? quizSlide(i, score) : conceptSlide(i))), checkpointSlide(score)];
+    set.forEach((n) => { n.set = set; n.trackIds = trackIds; });
+    return set;
+  }
+
+  function watch(set) {
+    slides.push(...set);
+    set.forEach((n) => watcher.observe(n));
+  }
+
+  function mount(set) {
     if (watcher) watcher.disconnect();
-    feed.replaceChildren(...slides);
-    const bar = $('#progress');
-    bar.replaceChildren(...slides.map(() => el('i')));
+    slides = [];
+    feed.replaceChildren(...set);
     watcher = new IntersectionObserver((entries) => {
       for (const e of entries) {
-        e.target.classList.toggle('on', e.isIntersecting);
-        e.target.inert = !e.isIntersecting;
+        const s = e.target;
+        s.classList.toggle('on', e.isIntersecting);
+        s.inert = !e.isIntersecting;
         if (!e.isIntersecting) continue;
-        const at = slides.indexOf(e.target);
-        [...bar.children].forEach((d, i) => d.classList.toggle('done', i <= at));
-        if (e.target.dataset.card) {
-          state.seen[e.target.dataset.card] = Date.now();
-          save();
+        const group = s.set || [s];
+        const bar = $('#progress');
+        bar.replaceChildren(...group.map((n, i) => el('i', i <= group.indexOf(s) ? 'done' : '')));
+        // A card counts only after a moment on screen, so fast swiping earns nothing.
+        clearTimeout(dwell);
+        const id = s.dataset.card;
+        if (id && !state.seen[id]) {
+          dwell = setTimeout(() => {
+            if (!s.classList.contains('on') || document.body.dataset.view !== 'feed') return;
+            state.seen[id] = Date.now();
+            // One card in six is a surprise double.
+            const lucky = Math.random() < 1 / 6;
+            const points = lucky ? 20 : 10;
+            reward(earn(state.game, points, Date.now()), points, lucky ? `Lucky! +${points} XP` : undefined);
+          }, 1200);
         }
-        e.target.dispatchEvent(new Event('shown'));
+        // Reaching a checkpoint loads the next set, so the feed never runs out.
+        if (s.classList.contains('end') && s.trackIds && s === slides[slides.length - 1]) {
+          const next = makeSet(s.trackIds);
+          feed.append(...next);
+          watch(next);
+        }
+        s.dispatchEvent(new Event('shown'));
       }
     }, { root: feed, threshold: 0.6 });
-    slides.forEach((s) => watcher.observe(s));
+    watch(set);
     feed.scrollTop = 0;
   }
 
   function startSet(trackIds = state.picked) {
     if (!trackIds.length) return show('explore');
-    const score = { right: 0, total: 0 };
-    const items = buildSet({ trackIds, seen: state.seen, srs: state.srs, now: Date.now() });
-    mount([...items.map((i) => (i.type === 'quiz' ? quizSlide(i, score) : conceptSlide(i))), endSlide(score)]);
+    mount(makeSet(trackIds));
     show('feed');
   }
 
@@ -218,16 +308,28 @@
     const seen = Object.keys(state.seen).length;
     const total = tracks.reduce((n, t) => n + t.cards.length, 0);
     const due = Object.values(state.srs).filter((s) => s.due <= Date.now()).length;
-    const stats = [[`${seen}/${total}`, 'concepts seen'], [due, 'reviews due'], [Object.values(state.srs).filter((s) => s.box >= 3).length, 'mastered']];
+    const stats = [[state.game.xp, 'total XP'], [state.game.bestCombo, 'best combo'], [state.chests, 'chests'], [`${seen}/${total}`, 'concepts seen'], [due, 'reviews due'], [Object.values(state.srs).filter((s) => s.box >= 3).length, 'mastered']];
     $('#stats').replaceChildren(...stats.map(([v, k]) => {
       const d = el('div', 'stat');
       d.append(el('b', '', v), el('small', '', k));
       return d;
     }));
     const saved = tracks.flatMap((t) => t.cards).filter((c) => state.saved[c.id]);
+    const g = state.game;
+    const badges = [
+      ['🌱', 'First card', seen >= 1], ['🔥', '3-day streak', liveStreak(g, Date.now()) >= 3],
+      ['⚡', '5× combo', g.bestCombo >= 5], ['📚', '50 concepts', seen >= 50],
+      ['🎁', '10 chests', state.chests >= 10], ['🏆', 'Level 10', level(g.xp).n >= 10],
+    ];
+    $('#badges').replaceChildren(...badges.map(([icon, name, got]) => {
+      const d = el('div', 'badge' + (got ? ' got' : ''));
+      d.append(el('b', '', icon), el('small', '', name));
+      d.setAttribute('aria-label', `${name}: ${got ? 'earned' : 'locked'}`);
+      return d;
+    }));
     $('#saved').replaceChildren(...(saved.length
       ? saved.map((c) => button('row', `${c.title} · ${byId.get(c.track).name}`, () => {
-        mount([conceptSlide({ card: c }), endSlide({ right: 0, total: 0 })]);
+        mount([conceptSlide({ card: c })]);
         show('feed');
       }))
       : [el('p', 'note', 'Double-tap a visual, or press ♥, to keep a card here.')]));
@@ -282,6 +384,16 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Android's back button: leave a sub-page before leaving the app.
+  window.goBack = () => {
+    if ($('#break').open) { $('#break').close(); return true; }
+    if (document.body.dataset.view === 'feed') return false;
+    if (!state.picked.length) return false;
+    show('feed');
+    return true;
+  };
+
+  hud();
   if (state.picked.filter((id) => byId.has(id)).length) startSet();
   else show('explore');
 })();

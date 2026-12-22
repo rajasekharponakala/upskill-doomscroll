@@ -56,3 +56,25 @@ test('spaced repetition promotes and resets', () => {
   assert.strictEqual(grade(a, true, 0).due, 3 * DAY);
   assert.deepStrictEqual(grade(a, false, 5), { box: 0, due: 5 });
 });
+
+test('XP, streaks, levels and combos', () => {
+  const { earn, answer, level, liveStreak } = core;
+  const noon = new Date(2027, 0, 10, 12).getTime();
+  let g = earn({}, 10, noon);
+  assert.deepStrictEqual([g.xp, g.dayXp, g.streak], [10, 10, 1]);
+  g = earn(g, 10, noon + DAY);
+  assert.deepStrictEqual([g.xp, g.dayXp, g.streak], [20, 10, 2]);
+  assert.strictEqual(liveStreak(g, noon + 2 * DAY), 2);
+  assert.strictEqual(liveStreak(g, noon + 3 * DAY), 0);
+  assert.strictEqual(earn(g, 1, noon + 4 * DAY).streak, 1);
+  assert.deepStrictEqual(level(0), { n: 1, into: 0, size: 100 });
+  assert.deepStrictEqual(level(300), { n: 3, into: 0, size: 300 });
+  let combo = {};
+  const points = [true, true, true, true, true, false].map((ok) => {
+    const r = answer(combo, ok, noon);
+    combo = r.game;
+    return r.points;
+  });
+  assert.deepStrictEqual(points, [20, 20, 40, 40, 60, 5]);
+  assert.deepStrictEqual([combo.combo, combo.bestCombo], [0, 5]);
+});

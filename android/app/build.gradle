@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dev.upskill.scroll'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'dev.upskill.scroll'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('web').get().asFile]
+}
+
+// The web app at the repository root is the single source; copy it into the APK.
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(rootProject.file('..')) { include 'index.html', 'css/**', 'js/**' }
+    into layout.buildDirectory.dir('web')
+}
+preBuild.dependsOn copyWeb

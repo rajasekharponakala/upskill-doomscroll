@@ -10,6 +10,14 @@
 </head>
 <body>
   <main>
+    <header id="hud">
+      <span id="streak" title="Day streak"></span>
+      <span id="level"></span>
+      <span id="xpbar" role="presentation"><i></i></span>
+      <span id="goal" role="img"></span>
+    </header>
+    <div id="fx" aria-live="polite"></div>
+
     <section id="view-feed" class="view">
       <div id="progress" aria-hidden="true"></div>
       <div id="feed"></div>
@@ -17,7 +25,7 @@
 
     <section id="view-explore" class="view page">
       <h1>What do you want to get?</h1>
-      <p class="note">Short animated concepts, quick recall, and a real end to every set.</p>
+      <p class="note">Swipe animated concepts, build combos, keep your streak.</p>
       <input id="search" type="search" placeholder="Search topics or concepts" aria-label="Search topics">
       <button id="all" type="button" class="ghost">Pick everything</button>
       <div id="groups"></div>
@@ -33,6 +41,8 @@
     <section id="view-me" class="view page">
       <h1>Your progress</h1>
       <div id="stats"></div>
+      <h3>Badges</h3>
+      <div id="badges"></div>
       <h3>Saved</h3>
       <div id="saved"></div>
       <p class="note">Progress stays in this browser. Topic names follow <a href="https://roadmap.sh" target="_blank" rel="noopener">roadmap.sh</a>; card text and visuals are original. Not affiliated with roadmap.sh, KodeKloud or Instagram.</p>

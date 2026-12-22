@@ -83,7 +83,55 @@
     return out;
   }
 
-  const api = { T, tracks, grade, buildSet, DAY };
+  // ---------- game rules ----------
+  const GOAL = 100; // daily XP goal
+  const dayKey = (ms) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
+  // Calendar arithmetic, so daylight saving never skips or repeats a day.
+  const dayBefore = (ms) => {
+    const d = new Date(ms);
+    d.setDate(d.getDate() - 1);
+    return dayKey(d);
+  };
+  const fresh = { xp: 0, day: '', dayXp: 0, streak: 0, combo: 0, bestCombo: 0 };
+
+  // The streak counts consecutive days with any XP.
+  function earn(game, amount, now) {
+    const g = { ...fresh, ...game };
+    const today = dayKey(now);
+    if (g.day !== today) {
+      g.streak = g.day === dayBefore(now) ? g.streak + 1 : 1;
+      g.day = today;
+      g.dayXp = 0;
+    }
+    g.xp += amount;
+    g.dayXp += amount;
+    return g;
+  }
+  const liveStreak = (game, now) =>
+    game.day === dayKey(now) || game.day === dayBefore(now) ? game.streak : 0;
+
+  // Level n starts at 50 * n * (n - 1) XP: each level is 100 XP longer than the last.
+  function level(xp) {
+    let n = 1;
+    while (xp >= 50 * n * (n + 1)) n++;
+    const start = 50 * n * (n - 1);
+    return { n, into: xp - start, size: 100 * n };
+  }
+
+  // Right answers build a combo worth up to 3x; a miss resets it.
+  function answer(game, correct, now) {
+    const combo = correct ? (game.combo || 0) + 1 : 0;
+    const points = correct ? 20 * Math.min(3, 1 + Math.floor((combo - 1) / 2)) : 5;
+    const g = earn(game, points, now);
+    g.combo = combo;
+    g.bestCombo = Math.max(g.bestCombo, combo);
+    return { game: g, points };
+  }
+
+  const api = { T, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
   g.Core = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
