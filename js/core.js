@@ -15,8 +15,8 @@
         continue;
       }
       if (line[0] === '@') {
-        const [id, name] = line.slice(1).split('|');
-        track = { id, name, group, cards: [] };
+        const [id, name, local] = line.slice(1).split('|');
+        track = { id, name, group, local: local === 'local', cards: [] };
         tracks.push(track);
         continue;
       }

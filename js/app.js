@@ -126,7 +126,9 @@
     });
     s.player = player;
     const body = el('div', 'body');
-    body.append(el('h2', '', card.title), el('p', '', card.text), link('https://roadmap.sh/' + t.id, 'Full roadmap ↗'));
+    body.append(el('h2', '', card.title), el('p', '', card.text));
+    // Our own topics have no roadmap.sh page to link to.
+    if (!t.local) body.append(link('https://roadmap.sh/' + t.id, 'Full roadmap ↗'));
     const rail = el('div', 'rail');
     const heart = button(state.saved[card.id] ? 'active' : '', '♥', () => toggleSave(card, heart));
     heart.setAttribute('aria-label', 'Save card');

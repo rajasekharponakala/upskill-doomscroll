@@ -13,6 +13,8 @@
     { name: 'Frontend Developer', tracks: ['frontend-beginner', 'html', 'css', 'javascript', 'git-github', 'typescript', 'react', 'frontend-performance-best-practices'] },
     { name: 'Backend Developer', tracks: ['backend-beginner', 'python', 'sql', 'git-github', 'api-design', 'backend', 'redis', 'system-design'] },
     { name: 'AI Engineer', tracks: ['python', 'prompt-engineering', 'ai-engineer', 'ai-agents', 'ai-red-teaming', 'mlops'] },
+    { name: 'Software Architect', tracks: ['system-design', 'software-design-architecture', 'architecture-patterns', 'distributed-systems', 'design-walkthroughs', 'software-architect'] },
+    { name: 'Tech Lead to Manager', tracks: ['tech-lead', 'agile-delivery', 'stakeholders', 'engineering-manager', 'hiring-careers'] },
     { name: 'Data', tracks: ['sql', 'data-analyst', 'python-data-analysis', 'data-engineer', 'machine-learning'] },
   ];
 })();

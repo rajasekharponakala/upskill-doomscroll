@@ -7,7 +7,7 @@ const path = require('node:path');
 const core = require('../js/core.js');
 global.Core = core;
 global.window = global;
-for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps', 'more', 'hooks']) require(`../js/data/${f}.js`);
+for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps', 'more', 'hooks', 'deep']) require(`../js/data/${f}.js`);
 require('../js/viz.js');
 const { tracks, buildSet, grade, DAY } = core;
 const cards = tracks.flatMap((t) => t.cards);

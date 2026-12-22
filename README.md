@@ -2,9 +2,9 @@
 
 Conceptual learning in a doomscroll: an Android app (and web app) with an endless vertical feed of animated concept cards, recall quizzes, XP, streaks and rewards.
 
-- 102 tracks, one for each roadmap listed on [roadmap.sh](https://roadmap.sh/roadmaps) (snapshot of December 2026)
+- 109 tracks: one for each roadmap on [roadmap.sh](https://roadmap.sh/roadmaps) (snapshot of December 2026), plus 7 of our own on system design, architecture and leadership
 - Ordered paths, including the role-based names from [KodeKloud](https://kodekloud.com/learning-paths/) with links to their labs
-- 427 concept cards in 17 animated patterns (pipelines, chats, races and more), each with a spoken hook and word-lit captions
+- 525 concept cards in 17 animated patterns (pipelines, chats, races and more), each with a spoken hook and word-lit captions
 - Voiceover by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), generated ahead of time and bundled, so it works offline
 - **▶ Watch** on any topic plays all its concepts in order and ends on a recap
 - No dependencies and no build step for the web app
