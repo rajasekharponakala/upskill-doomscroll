@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b12">
+  <title>Upskill Scroll</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main>
+    <section id="view-feed" class="view">
+      <div id="progress" aria-hidden="true"></div>
+      <div id="feed"></div>
+    </section>
+
+    <section id="view-explore" class="view page">
+      <h1>What do you want to get?</h1>
+      <p class="note">Short animated concepts, quick recall, and a real end to every set.</p>
+      <input id="search" type="search" placeholder="Search topics or concepts" aria-label="Search topics">
+      <button id="all" type="button" class="ghost">Pick everything</button>
+      <div id="groups"></div>
+      <button id="go" type="button" class="primary sticky">Start scrolling</button>
+    </section>
+
+    <section id="view-paths" class="view page">
+      <h1>Learning paths</h1>
+      <p class="note">Ordered routes through the topics. Cloud and DevOps paths pair with KodeKloud’s labs.</p>
+      <div id="paths"></div>
+    </section>
+
+    <section id="view-me" class="view page">
+      <h1>Your progress</h1>
+      <div id="stats"></div>
+      <h3>Saved</h3>
+      <div id="saved"></div>
+      <p class="note">Progress stays in this browser. Topic names follow <a href="https://roadmap.sh" target="_blank" rel="noopener">roadmap.sh</a>; card text and visuals are original. Not affiliated with roadmap.sh, KodeKloud or Instagram.</p>
+    </section>
+  </main>
+
+  <nav aria-label="Main">
+    <button type="button" data-to="feed">▶<small>Scroll</small></button>
+    <button type="button" data-to="explore">⌕<small>Explore</small></button>
+    <button type="button" data-to="paths">⇢<small>Paths</small></button>
+    <button type="button" data-to="me">◎<small>Me</small></button>
+  </nav>
+
+  <dialog id="break">
+    <h2></h2>
+    <p></p>
+    <button id="break-stop" type="button" class="primary">Take the break</button>
+    <button id="break-more" type="button" class="ghost">Keep going</button>
+  </dialog>
+
+  <script src="js/core.js"></script>
+  <script src="js/viz.js"></script>
+  <script src="js/data/web.js"></script>
+  <script src="js/data/languages.js"></script>
+  <script src="js/data/cloud.js"></script>
+  <script src="js/data/ai-data.js"></script>
+  <script src="js/data/cs-roles.js"></script>
+  <script src="js/data/paths.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
