@@ -8,8 +8,8 @@ android {
         applicationId 'dev.upskill.scroll'
         minSdk 26
         targetSdk 36
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '2.0'
     }
     testOptions.unitTests.includeAndroidResources = true
     sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('web').get().asFile]
@@ -17,7 +17,7 @@ android {
 
 // The web app at the repository root is the single source; copy it into the APK.
 def copyWeb = tasks.register('copyWeb', Sync) {
-    from(rootProject.file('..')) { include 'index.html', 'css/**', 'js/**' }
+    from(rootProject.file('..')) { include 'index.html', 'css/**', 'js/**', 'audio/*.ogg' }
     into layout.buildDirectory.dir('web')
 }
 preBuild.dependsOn copyWeb

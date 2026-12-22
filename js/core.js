@@ -9,6 +9,11 @@
     for (const raw of text.split('\n')) {
       const line = raw.trim();
       if (!line) continue;
+      // "+id" adds cards to a track that already exists.
+      if (line[0] === '+') {
+        track = tracks.find((t) => t.id === line.slice(1));
+        continue;
+      }
       if (line[0] === '@') {
         const [id, name] = line.slice(1).split('|');
         track = { id, name, group, cards: [] };
@@ -24,7 +29,8 @@
         fresh,
         pattern: f[1],
         items: f[2].split(';').map((s) => s.trim()),
-        steps: [],
+        steps: f[7] ? f[7].split('|').map((s) => s.trim()) : [],
+        hook: f[8] || '',
         text: f[3],
         q: f[4],
         right: f[5],
@@ -40,6 +46,12 @@
     text.trim().split('\n').forEach((line, i) => {
       track.cards[i].steps = line.split('|').map((s) => s.trim());
     });
+  }
+
+  // Spoken openers for a track, one per card, separated by "|".
+  function H(id, text) {
+    const track = tracks.find((t) => t.id === id);
+    text.split('|').forEach((hook, i) => { track.cards[i].hook = hook.trim(); });
   }
 
   const DAY = 86400000;
@@ -140,7 +152,7 @@
     return { game: g, points };
   }
 
-  const api = { T, S, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
+  const api = { T, S, H, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
   g.Core = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

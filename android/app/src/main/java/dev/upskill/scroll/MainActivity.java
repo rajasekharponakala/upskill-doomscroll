@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true); // progress lives in localStorage
         settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false); // voiceover starts with the card
         web.setWebViewClient(new WebViewClient() {
             // Links to roadmap.sh and KodeKloud open in the browser, never inside the app.
             @Override

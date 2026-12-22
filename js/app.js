@@ -25,12 +25,23 @@
 
   // ---------- saved state ----------
   const KEY = 'upskill-v1';
-  const blank = { picked: [], seen: {}, srs: {}, saved: {}, game: { xp: 0, day: '', dayXp: 0, streak: 0, combo: 0, bestCombo: 0 }, chests: 0 };
+  const blank = { picked: [], seen: {}, srs: {}, saved: {}, muted: false, auto: true, game: { xp: 0, day: '', dayXp: 0, streak: 0, combo: 0, bestCombo: 0 }, chests: 0 };
   let state = blank;
   try { state = { ...blank, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* storage off or bad */ }
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode */ }
   };
+
+  const swipeNext = (s) => {
+    if (s.classList.contains('on') && !$('#break').open) s.nextElementSibling?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+  };
+
+  function sound() {
+    window.Voice.muted = window.Sfx.muted = state.muted;
+    $('#mute').textContent = state.muted ? '🔇' : '🔊';
+    $('#mute').setAttribute('aria-label', state.muted ? 'Turn sound on' : 'Turn sound off');
+    $('#auto').setAttribute('aria-pressed', state.auto);
+  }
 
   const hue = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const feed = $('#feed');
@@ -77,8 +88,8 @@
     save();
     hud();
     pop(label || `+${points} XP`);
-    if (level(next.xp).n > before.level) { pop(`Level ${level(next.xp).n}!`, 'huge'); confetti(); buzz([30, 40, 60]); }
-    else if (!before.met && next.dayXp >= GOAL) { pop('Daily goal!', 'huge'); confetti(); buzz([30, 40, 30]); }
+    if (level(next.xp).n > before.level) { pop(`LEVEL ${level(next.xp).n} 🚀`, 'huge'); window.Sfx.play('win'); confetti(); buzz([30, 40, 60]); }
+    else if (!before.met && next.dayXp >= GOAL) { pop('Daily goal. Ate. 🔥', 'huge'); confetti(); buzz([30, 40, 30]); }
   }
 
   // ---------- slides ----------
@@ -110,7 +121,8 @@
     if (chapter) head.append(el('span', 'chip', chapter));
     if (card.fresh) head.append(el('span', 'chip new', '2027 update'));
     const player = window.createPlayer(card, {
-      onEnd: chapter ? () => { if (s.classList.contains('on')) s.nextElementSibling?.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); } : undefined,
+      // Autoplay: move on when the story ends, like the next reel.
+      onEnd: () => { if (chapter || state.auto) setTimeout(() => swipeNext(s), 1100); },
     });
     s.player = player;
     const body = el('div', 'body');
@@ -160,6 +172,12 @@
     const s = slide('quiz', card.track);
     s.append(el('span', 'chip', review ? 'Review · ' + byId.get(card.track).name : 'Quick recall'));
     s.append(el('h2', '', card.q));
+    // Answer inside 8 seconds for a speed bonus. Running out costs nothing.
+    const clock = el('div', 'clock');
+    clock.append(el('i'));
+    s.append(clock, el('small', 'hint-bonus', '⚡ fast answer = +10 XP'));
+    let shownAt = 0;
+    s.addEventListener('shown', () => { shownAt ||= performance.now(); });
     const note = el('p', 'note');
     note.setAttribute('role', 'status');
     const opts = [card.right, card.wrong];
@@ -172,6 +190,10 @@
       if (ok) score.right++;
       const result = answer(state.game, ok, Date.now());
       const combo = result.game.combo;
+      const quick = ok && shownAt && performance.now() - shownAt < 8000;
+      clock.classList.add('stop');
+      if (quick) { result.game = earn(result.game, 10, Date.now()); result.points += 10; }
+      window.Sfx.play(ok ? 'right' : 'wrong');
       reward(result.game, result.points, combo > 1 ? `+${result.points} XP · ${combo}× combo` : undefined);
       if (ok) { confetti(); buzz(25); } else { s.classList.add('shake'); buzz([60, 40, 60]); }
       buttons.forEach((b) => {
@@ -179,7 +201,7 @@
         if (b.textContent === card.right) b.classList.add('right');
         else if (b.textContent === o) b.classList.add('wrong');
       });
-      note.textContent = ok ? 'Yes. It will come back later to make it stick.' : 'Not quite. ' + card.text;
+      note.textContent = ok ? (quick ? 'Speed bonus. You ate that. 🔥' : 'W. It’ll come back later so it sticks.') : 'Not it. Here’s the tea: ' + card.text;
     }));
     s.append(...buttons, note);
     return s;
@@ -195,11 +217,12 @@
       const points = [15, 20, 25, 30, 50, 100][Math.floor(Math.random() * 6)];
       state.chests++;
       reward(earn(state.game, points, Date.now()), points, `Chest: +${points} XP`);
+      window.Sfx.play('win');
       confetti();
       buzz([20, 30, 20, 30, 80]);
     });
     chest.setAttribute('aria-label', 'Open reward chest');
-    s.append(el('h2', '', 'Set cleared'), chest, result, el('p', 'hint', 'Swipe up for more ↑'), button('ghost', 'Done for now', () => show('me')));
+    s.append(el('h2', '', 'Set cleared. Huge W.'), chest, result, el('p', 'hint', 'Swipe up for more ↑'), button('ghost', 'Done for now', () => show('me')));
     s.addEventListener('shown', () => {
       result.textContent = score.total ? `Recall: ${score.right} of ${score.total}` : 'Tap the chest';
     });
@@ -421,6 +444,25 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  $('#mute').addEventListener('click', () => {
+    state.muted = !state.muted;
+    save();
+    sound();
+    feed.querySelector('.slide.on')?.player?.refresh();
+  });
+  $('#auto').addEventListener('click', () => {
+    state.auto = !state.auto;
+    save();
+    sound();
+    pop(state.auto ? 'Autoplay on' : 'Autoplay off');
+  });
+  document.addEventListener('visibilitychange', () => {
+    const player = feed.querySelector('.slide.on')?.player;
+    if (document.body.dataset.view !== 'feed') return;
+    if (document.hidden) player?.stop();
+    else player?.start();
+  });
+
   // Android's back button: leave a sub-page before leaving the app.
   window.goBack = () => {
     if ($('#break').open) { $('#break').close(); return true; }
@@ -431,6 +473,7 @@
   };
 
   hud();
+  sound();
   if (state.picked.filter((id) => byId.has(id)).length) startSet();
   else show('explore');
 })();

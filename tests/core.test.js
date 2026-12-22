@@ -7,14 +7,14 @@ const path = require('node:path');
 const core = require('../js/core.js');
 global.Core = core;
 global.window = global;
-for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps']) require(`../js/data/${f}.js`);
+for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps', 'more', 'hooks']) require(`../js/data/${f}.js`);
 require('../js/viz.js');
 const { tracks, buildSet, grade, DAY } = core;
 const cards = tracks.flatMap((t) => t.cards);
 
 test('every card is complete and renderable', () => {
   for (const c of cards) {
-    assert.strictEqual(c.fields, 7, c.id + ' has the wrong number of fields');
+    assert.ok(c.fields === 7 || c.fields === 9, c.id + ' has the wrong number of fields');
     assert.ok(window.Viz.patterns.includes(c.pattern), c.id + ' uses unknown pattern ' + c.pattern);
     assert.ok(c.title && c.text && c.q && c.right && c.wrong, c.id);
     assert.notStrictEqual(c.right, c.wrong, c.id);
@@ -31,6 +31,16 @@ test('every card is narrated, one caption per step', () => {
     .filter(([, want, got]) => want !== got);
   assert.deepStrictEqual(wrong, []);
   for (const c of cards) assert.ok(c.steps.every((s) => s.length >= 5), c.id);
+});
+
+test('every card has a hook and every spoken line has a clip', () => {
+  assert.deepStrictEqual(cards.filter((c) => !c.hook).map((c) => c.id), []);
+  require('../js/data/voice.js');
+  const missing = cards.flatMap((c) => [c.hook, ...c.steps]).filter((s) => {
+    const clip = window.VOICE[s];
+    return !clip || !fs.existsSync(path.join(__dirname, '..', 'audio', clip[0] + '.ogg'));
+  });
+  assert.deepStrictEqual(missing, []);
 });
 
 test('every roadmap.sh roadmap in the snapshot has a track', () => {

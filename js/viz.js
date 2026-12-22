@@ -176,6 +176,36 @@
       return { node, parts: [wall, ...lanes] };
     },
     grid: (items) => list('grid', items),
+    // Chat bubbles, "who:message". The first speaker sits on the right.
+    chat(items) {
+      const node = box('chat', items.length);
+      const me = items[0].split(':')[0];
+      const parts = items.map((t) => {
+        const at = t.indexOf(':');
+        const who = t.slice(0, at);
+        const b = el('div', 'n bubble' + (who === me ? ' mine' : ''));
+        b.append(el('small', '', who), el('span', '', t.slice(at + 1)));
+        return b;
+      });
+      node.append(...parts);
+      return { node, parts };
+    },
+    // "label:time". Runners take that long (relatively) to reach the flag.
+    race(items) {
+      const node = box('race', items.length);
+      const times = items.map((t) => Number(t.slice(t.lastIndexOf(':') + 1)));
+      const max = Math.max(...times, 1);
+      const parts = items.map((t, i) => {
+        const lane = el('div', 'runner');
+        lane.style.setProperty('--time', Math.max((times[i] / max) * 2.6, 0.45) + 's');
+        const track = el('div', 'course');
+        track.append(el('i', 'car', i ? '🐢' : '🚀'), el('i', 'flag', '🏁'));
+        lane.append(el('span', '', t.slice(0, t.lastIndexOf(':'))), track);
+        return lane;
+      });
+      node.append(...parts);
+      return { node, parts };
+    },
     // Pushed one at a time, first item at the bottom.
     stack: (items) => list('stack', items),
   };
