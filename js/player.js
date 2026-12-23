@@ -45,7 +45,7 @@
       at = i;
       viz.go(Math.max(i, 0));
       stage.classList.toggle('hooked', i < 0);
-      count.textContent = i < 0 ? 'Wait for it…' : `Step ${i + 1} of ${viz.steps}`;
+      count.textContent = i < 0 ? 'Wait for it…' : `${card.scene ? card.items[i] + ' ·' : 'Step'} ${i + 1} of ${viz.steps}`;
       words = line().split(/\s+/).map((w) => el('b', '', w + ' '));
       text.replaceChildren(...words);
       text.classList.remove('in');
@@ -83,6 +83,7 @@
       if (voice && owner === api) voice.pause();
       speaking = false;
       if (!running || paused) return;
+      motion(true);
       const recorded = clip(line());
       began = performance.now();
       length = recorded ? recorded[1] : readTime(line());
@@ -105,7 +106,7 @@
     }
 
     function draw() {
-      viz = window.Viz.render(card.pattern, card.items);
+      viz = window.Viz.render(card.pattern, card.items, card.scene);
       stage.replaceChildren(viz.node);
       if (card.hook) stage.append(hook);
       dots.replaceChildren(...Array.from({ length: viz.steps }, (_, i) => {
@@ -117,7 +118,11 @@
       }));
     }
 
+    // Looping packets freeze with the story.
+    const motion = (play) => stage.getAnimations?.({ subtree: true }).forEach((a) => (play ? a.play() : a.pause()));
+
     function halt() {
+      motion(false);
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       if (voice && owner === api) voice.pause();

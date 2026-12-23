@@ -1,5 +1,5 @@
 // Network first, so content updates show up; the cache is the offline fallback.
-const CACHE = 'upskill-v5';
+const CACHE = 'upskill-v6';
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;

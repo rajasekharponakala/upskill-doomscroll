@@ -54,6 +54,23 @@
     text.split('|').forEach((hook, i) => { track.cards[i].hook = hook.trim(); });
   }
 
+  // Turns a card into a walkthrough on an animated architecture map (format in data/walk.js).
+  const list = (s, by = ',') => (s ? s.split(by).map((x) => x.trim()).filter(Boolean) : []);
+  function W(id, index, nodes, script) {
+    const card = tracks.find((t) => t.id === id).cards[index];
+    const scene = {
+      nodes: list(nodes, ';').map((n) => {
+        const [key, icon, label, col, row] = n.split(',').map((x) => x.trim());
+        return { key, icon, label, col: Number(col), row: Number(row) };
+      }),
+      steps: script.trim().split('\n').map((line) => {
+        const [phase, say, add, flows, down, tags, board] = line.split('~').map((x) => x.trim());
+        return { phase, say, add: list(add), flows: list(flows).map((f) => f.split('>')), down: list(down), tags: list(tags).map((t) => t.split('=')), board: list(board, '|') };
+      }),
+    };
+    Object.assign(card, { pattern: 'arch', scene, items: scene.steps.map((s) => s.phase), steps: scene.steps.map((s) => s.say) });
+  }
+
   const DAY = 86400000;
   const GAPS = [0, 1, 3, 7, 21]; // days until a card in box n is due again
 
@@ -152,7 +169,7 @@
     return { game: g, points };
   }
 
-  const api = { T, S, H, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
+  const api = { T, S, H, W, tracks, grade, buildSet, DAY, GOAL, dayKey, earn, answer, level, liveStreak };
   g.Core = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

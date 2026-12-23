@@ -114,6 +114,7 @@
   function conceptSlide({ card }, { chapter } = {}) {
     const t = byId.get(card.track);
     const s = slide('concept', t.id);
+    if (card.scene) s.classList.add('deep');
     s.dataset.card = card.id;
     const head = el('header');
     head.append(button('chip', `${t.name} ▸`, () => watchTopic(t)));

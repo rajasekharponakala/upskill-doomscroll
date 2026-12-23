@@ -66,7 +66,7 @@ Cards live in `js/data/*.js`, one per line:
 title ~ pattern ~ label;label;label ~ explanation ~ question ~ right answer ~ wrong answer
 ```
 
-Captions and hooks for the first cards live in `js/data/steps.js` and `hooks.js`. Cards in `more.js` carry them inline as two extra `~` fields. One caption per label (two for `compare`). After editing, run `node voice.mjs`.
+Captions and hooks for the first cards live in `js/data/steps.js` and `hooks.js`. Cards in `more.js` carry them inline as two extra `~` fields. The system design walkthroughs are animated architecture maps, described step by step in `js/data/walk.js`. One caption per label (two for `compare`). After editing, run `node voice.mjs`.
 
 A title starting with `!` shows the "2027 update" badge. Patterns are listed in `js/viz.js`. Run `node --test` after editing.
 

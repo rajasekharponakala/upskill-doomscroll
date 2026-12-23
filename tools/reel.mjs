@@ -42,6 +42,11 @@ function captions(selector, text, start, seconds) {
   return words.map((w) => `<b>${esc(w)} </b>`).join('');
 }
 
+if (track.cards.slice(0, Number(limit)).some((c) => c.scene)) {
+  console.error('Reels do not draw walkthrough maps yet. Pick another topic.');
+  process.exit(1);
+}
+
 track.cards.slice(0, Number(limit)).forEach((card, n) => {
   const start = now;
   const s = `#s${n}`;

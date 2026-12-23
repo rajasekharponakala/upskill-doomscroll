@@ -210,10 +210,68 @@
     stack: (items) => list('stack', items),
   };
 
+  // A system map that builds up: parts appear, packets travel the routes, things break.
+  patterns.arch = (items, scene) => {
+    const node = box('arch', items.length);
+    const board = el('div', 'board');
+    const map = el('div', 'map');
+    const COLS = [17, 50, 83];
+    const rows = Math.max(...scene.nodes.map((n) => n.row)) + 1;
+    const at = Object.fromEntries(scene.nodes.map((n) => [n.key, [COLS[n.col], ((n.row + 0.5) / rows) * 100]]));
+    const pairs = new Map();
+    for (const s of scene.steps) for (const f of s.flows) f.slice(1).forEach((to, k) => pairs.set([f[k], to].sort().join('|'), [f[k], to]));
+    const edges = [...pairs].map(([key, [a, b]]) => ({ key, a, b, line: line(at[a], at[b]) }));
+    const cards = scene.nodes.map((n) => {
+      const card = place(el('div', 'n'), at[n.key]);
+      card.append(el('i', 'icon', n.icon), el('span', '', n.label), el('b', 'tag'));
+      return card;
+    });
+    const packets = el('div', 'packets');
+    map.append(svg(edges.map((e) => e.line)), ...cards, packets);
+    node.append(board, map);
+
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    function send(route, delay) {
+      const dot = place(el('i', 'token'), at[route[route.length - 1]]);
+      packets.append(dot);
+      if (still || !dot.animate) return;
+      const frames = route.map((key) => ({ left: at[key][0] + '%', top: at[key][1] + '%' }));
+      dot.animate(frames, { duration: 650 * (route.length - 1), delay, iterations: Infinity, easing: 'ease-in-out', fill: 'backwards' });
+    }
+
+    function go(i) {
+      const step = scene.steps[i];
+      const shown = new Set(scene.steps.slice(0, i + 1).flatMap((s) => s.add));
+      const active = new Set(step.flows.flat());
+      const tags = Object.fromEntries(step.tags);
+      scene.nodes.forEach((n, k) => {
+        const card = cards[k];
+        card.dataset.s = !shown.has(n.key) ? 'next' : step.add.includes(n.key) || active.has(n.key) ? 'now' : 'done';
+        card.classList.toggle('down', step.down.includes(n.key));
+        card.querySelector('.tag').textContent = tags[n.key] || '';
+      });
+      const busy = new Set(step.flows.flatMap((f) => f.slice(1).map((to, k) => [f[k], to].sort().join('|'))));
+      for (const e of edges) e.line.dataset.s = !shown.has(e.a) || !shown.has(e.b) ? 'next' : busy.has(e.key) ? 'now' : 'done';
+      board.replaceChildren(el('strong', '', step.phase), ...step.board.map((t, k) => {
+        const chip = el('span', '', t);
+        chip.style.animationDelay = k * 0.35 + 's';
+        return chip;
+      }));
+      node.classList.toggle('talk', !shown.size); // nothing on the map yet: the board takes the stage
+      node.dataset.phase = step.phase.toLowerCase().replace(/\W+/g, '-');
+      packets.replaceChildren();
+      step.flows.forEach((route, k) => send(route, k * 280));
+    }
+    go(0);
+    return { node, steps: scene.steps.length, go };
+  };
+
   window.Viz = {
     patterns: Object.keys(patterns),
-    render(name, items) {
-      const v = (patterns[name] || patterns.flow)(items);
+    render(name, items, scene) {
+      const v = (patterns[name] || patterns.flow)(items, scene);
+      // The map manages its own parts; the other patterns share one rule.
+      if (!v.parts) return v;
       const go = (i) => {
         v.parts.forEach((p, k) => { p.dataset.s = k < i ? 'done' : k === i ? 'now' : 'next'; });
         v.after?.(i);

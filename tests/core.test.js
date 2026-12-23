@@ -7,7 +7,7 @@ const path = require('node:path');
 const core = require('../js/core.js');
 global.Core = core;
 global.window = global;
-for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps', 'more', 'hooks', 'deep']) require(`../js/data/${f}.js`);
+for (const f of ['web', 'languages', 'cloud', 'ai-data', 'cs-roles', 'paths', 'steps', 'more', 'hooks', 'deep', 'walk']) require(`../js/data/${f}.js`);
 require('../js/viz.js');
 const { tracks, buildSet, grade, DAY } = core;
 const cards = tracks.flatMap((t) => t.cards);
@@ -31,6 +31,18 @@ test('every card is narrated, one caption per step', () => {
     .filter(([, want, got]) => want !== got);
   assert.deepStrictEqual(wrong, []);
   for (const c of cards) assert.ok(c.steps.every((s) => s.length >= 5), c.id);
+});
+
+test('walkthrough maps only use parts they have shown', () => {
+  for (const c of cards.filter((x) => x.scene)) {
+    const keys = new Set(c.scene.nodes.map((n) => n.key));
+    assert.strictEqual(new Set(c.scene.nodes.map((n) => n.col + ',' + n.row)).size, keys.size, c.id + ' has overlapping parts');
+    const shown = new Set();
+    for (const s of c.scene.steps) {
+      s.add.forEach((k) => { assert.ok(keys.has(k), c.id + ' ' + k); shown.add(k); });
+      for (const k of [...s.flows.flat(), ...s.down, ...s.tags.map((t) => t[0])]) assert.ok(shown.has(k), `${c.id} "${s.say}" uses hidden ${k}`);
+    }
+  }
 });
 
 test('every card has a hook and every spoken line has a clip', () => {
